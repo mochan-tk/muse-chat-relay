@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none';">
+  <title>チャットを開いています</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #202432;
+      background: #f4f5f8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0;
+      padding: 24px;
+      display: grid;
+      place-items: center;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 28rem;
+      padding: 32px 24px;
+      border: 1px solid #dce0e8;
+      border-radius: 16px;
+      background: #ffffff;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 24px;
+      font-size: 1.25rem;
+      line-height: 1.6;
+    }
+
+    .actions {
+      display: grid;
+      gap: 12px;
+    }
+
+    .actions a, noscript a {
+      min-height: 44px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #2451c6;
+      border-radius: 10px;
+      color: #ffffff;
+      background: #2451c6;
+      font-weight: 600;
+      line-height: 1.5;
+      text-decoration: none;
+    }
+
+    .actions a + a {
+      color: #2451c6;
+      background: transparent;
+    }
+
+    a:focus-visible {
+      outline: 3px solid #e68600;
+      outline-offset: 3px;
+    }
+
+    noscript p { line-height: 1.6; }
+
+    @media (prefers-color-scheme: dark) {
+      :root { color: #edf0f7; background: #141720; }
+      .card { border-color: #394151; background: #202633; }
+      .actions a, noscript a {
+        color: #111827;
+        background: #a5bfff;
+        border-color: #a5bfff;
+      }
+      .actions a + a { color: #a5bfff; background: transparent; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1 id="heading" aria-live="polite">チャットを開いています…</h1>
+    <div id="actions" class="actions"></div>
+    <noscript>
+      <p>JavaScript が無効になっています。下のリンクから Muse を開いてください。</p>
+      <a href="https://muse.ai/">Museを開く</a>
+    </noscript>
+  </main>
+  <script>
+    (() => {
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      // アプリ内ブラウザの表示アニメーション完了を待つ経験値
+      const JUMP_DELAY_MS = 600;
+      const heading = document.getElementById("heading");
+      const actions = document.getElementById("actions");
+
+      const addLink = (label, href) => {
+        const link = document.createElement("a");
+        link.textContent = label;
+        link.href = href;
+        actions.append(link);
+      };
+
+      const hashValues = new URLSearchParams(location.hash.slice(1)).getAll("t");
+      // フラグメントに t がある場合、不正・重複でもクエリへフォールバックしない。
+      const values = hashValues.length > 0
+        ? hashValues
+        : new URLSearchParams(location.search).getAll("t");
+
+      if (values.length !== 1 || !UUID_RE.test(values[0])) {
+        heading.textContent = "リンクが正しくありません";
+        addLink("Museを開く", "https://muse.ai/");
+        return;
+      }
+
+      const uuid = values[0].toLowerCase();
+      const appUrl = `hatch://thread/${uuid}`;
+      const webUrl = `https://muse.ai/thread/${uuid}`;
+      addLink("アプリで開く", appUrl);
+      addLink("Webで開く", webUrl);
+
+      const userAgent = navigator.userAgent;
+      const isIOS = /iPhone|iPad|iPod/.test(userAgent)
+        || (userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+
+      if (isIOS) {
+        setTimeout(() => {
+          location.href = appUrl;
+          setTimeout(() => {
+            if (!document.hidden) {
+              heading.textContent = "自動で開かない場合は下のボタンをタップしてください";
+            }
+          }, 2000);
+        }, JUMP_DELAY_MS);
+      } else {
+        location.replace(webUrl);
+      }
+    })();
+  </script>
+</body>
+</html>
