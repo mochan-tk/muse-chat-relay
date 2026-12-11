@@ -100,6 +100,9 @@
       const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       // アプリ内ブラウザの表示アニメーション完了を待つ経験値
       const JUMP_DELAY_MS = 600;
+      // ページ読み込み起点の Web 遷移と、Web 遷移試行後の残留判定。
+      const WEB_FALLBACK_DELAY_MS = 2500;
+      const MANUAL_FALLBACK_DELAY_MS = 1500;
       const heading = document.getElementById("heading");
       const actions = document.getElementById("actions");
 
@@ -125,22 +128,59 @@
       const uuid = values[0].toLowerCase();
       const appUrl = `hatch://thread/${uuid}`;
       const webUrl = `https://muse.ai/thread/${uuid}`;
-      addLink("アプリで開く", appUrl);
-      addLink("Webで開く", webUrl);
 
       const userAgent = navigator.userAgent;
       const isIOS = /iPhone|iPad|iPod/.test(userAgent)
         || (userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 
       if (isIOS) {
-        setTimeout(() => {
-          location.href = appUrl;
-          setTimeout(() => {
-            if (!document.hidden) {
-              heading.textContent = "自動で開かない場合は下のボタンをタップしてください";
-            }
-          }, 2000);
+        let stopped = false;
+        let jumpTimer;
+        let webFallbackTimer;
+        let manualFallbackTimer;
+
+        const stopTimers = () => {
+          stopped = true;
+          clearTimeout(jumpTimer);
+          clearTimeout(webFallbackTimer);
+          clearTimeout(manualFallbackTimer);
+        };
+
+        const canContinue = () => {
+          if (document.hidden) stopTimers();
+          return !stopped;
+        };
+
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) stopTimers();
+        });
+        // ページ離脱後に戻ってきた場合も、残っていた処理を再開しない。
+        window.addEventListener("pagehide", stopTimers, { once: true });
+
+        jumpTimer = setTimeout(() => {
+          if (!canContinue()) return;
+          try {
+            location.href = appUrl;
+          } catch {
+            // カスタムスキームが拒否されても Web フォールバックを続ける。
+          }
         }, JUMP_DELAY_MS);
+
+        webFallbackTimer = setTimeout(() => {
+          if (!canContinue()) return;
+          // replace が例外を投げても残留判定が動くよう、先に登録する。
+          manualFallbackTimer = setTimeout(() => {
+            if (!canContinue()) return;
+            heading.textContent = "自動で開かない場合は下のボタンをタップしてください";
+            addLink("アプリで開く", appUrl);
+            addLink("Webで開く", webUrl);
+          }, MANUAL_FALLBACK_DELAY_MS);
+          try {
+            location.replace(webUrl);
+          } catch {
+            // Web 遷移が拒否された場合も、残留判定後に手動リンクを表示する。
+          }
+        }, WEB_FALLBACK_DELAY_MS);
       } else {
         location.replace(webUrl);
       }
